@@ -9,6 +9,7 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -221,9 +222,10 @@ async def _auto_associate_project(
         return None
 
     # Keyword match against active projects
-    stmt = select(Project).where(Project.status == "active")
+    # Só as colunas: selecionar a entidade Project disparava o carregamento de todas as relações.
+    stmt = select(Project.id, Project.name, Project.keywords).where(Project.status == "active")
     result = await db.execute(stmt)
-    projects = result.scalars().all()
+    projects = result.all()
 
     content_lower = content.lower()
     for project in projects:
@@ -522,7 +524,8 @@ async def evolution_webhook(
             await db.rollback()
         except Exception:
             pass
-        return {"status": "error", "detail": "db_error"}
+        # 500, não 200: com 200 a Evolution achava que entregou e a mensagem se perdia sem rastro.
+        return JSONResponse(status_code=500, content={"status": "error", "detail": "db_error"})
 
 
 async def _process_message(
