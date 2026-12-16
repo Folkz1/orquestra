@@ -49,10 +49,13 @@ class Project(Base):
     )
 
     # Relationships
-    contacts = relationship("Contact", back_populates="project", lazy="selectin")
-    messages = relationship("Message", back_populates="project", lazy="selectin")
-    recordings = relationship("Recording", back_populates="project", lazy="selectin")
-    tasks = relationship("ProjectTask", back_populates="project", lazy="selectin")
+    # noload: carregar um Project não pode puxar contatos, mensagens (52 mil), gravações e tarefas. Com selectin, o
+    # select(Project) do webhook estourava o command_timeout de 30 s e a mensagem de contato sem projeto se perdia
+    # (16/12/2026). Quem precisa de uma coleção consulta a tabela dela.
+    contacts = relationship("Contact", back_populates="project", lazy="noload")
+    messages = relationship("Message", back_populates="project", lazy="noload")
+    recordings = relationship("Recording", back_populates="project", lazy="noload")
+    tasks = relationship("ProjectTask", back_populates="project", lazy="noload")
 
     def __repr__(self):
         return f"<Project {self.name}>"
